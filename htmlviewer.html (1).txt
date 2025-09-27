@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Flappy Bird Deluxe — Play ile Başlar</title>
+<style>
+  :root{
+    --bg1:#70c5ce; --bg2:#9fe6f0; --panel: rgba(0,0,0,0.45);
+    --accent:#ffd23f; --pipe:#2e8b57; --ground:#dca95a;
+  }
+  html,body{height:100%;margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial}
+  body{
+    display:flex;align-items:center;justify-content:center;
+    background: linear-gradient(var(--bg1), var(--bg2));
+  }
+  .wrap{
+    width:min(520px,96vw);
+    aspect-ratio: 9/16;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.25);
+    border-radius:14px;overflow:hidden;position:relative;background:linear-gradient(#9fe6f0,#70c5ce);
+  }
+  canvas{display:block;width:100%;height:100%;}
+  .ui{position:absolute;left:10px;right:10px;top:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+  .panel{background:var(--panel);color:#fff;padding:8px 10px;border-radius:10px;font-weight:700;font-size:14px;pointer-events:auto}
+  .center{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:88%;box-sizing:border-box;padding:16px;border-radius:12px;
+    background:linear-gradient(180deg, rgba(0,0,0,0.46), rgba(0,0,0,0.34));color:#fff;text-align:center;
+  }
+  .btn{background:#fff;color:#222;padding:8px 12px;border-radius:8px;border:none;font-weight:800;cursor:pointer;margin-top:10px}
+  .small{font-size:13px;opacity:0.95}
+  .mutebtn{background:transparent;border:1px solid rgba(255,255,255,0.12);padding:6px 8px;border-radius:8px;color:#fff;cursor:pointer}
+  .row{display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+  input[type="text"]{padding:8px;border-radius:8px;border:0;outline:none;font-weight:700}
+  .leaderboard{max-height:160px;overflow:auto;text-align:left;margin-top:10px;background:rgba(255,255,255,0.04);padding:8px;border-radius:8px}
+  .label{font-size:13px;opacity:0.95}
+  .tiny{font-size:12px;opacity:0.85}
+  footer.controls{position:absolute;left:10px;right:10px;bottom:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+  .settingsPanel{display:flex;flex-direction:column;gap:8px;align-items:center}
+  .select, .checkboxRow{display:flex;gap:8px;align-items:center}
+  .switch{display:inline-flex;align-items:center;gap:6px}
+  .pill{background:rgba(255,255,255,0.06);padding:6px 8px;border-radius:999px}
+  @media (max-width:420px){ .panel{font-size:12px} .center{padding:12px} .btn{padding:6px 10px} }
+</style>
+</head>
+<body>
+  <div class="wrap" id="wrap">
+    <canvas id="game"></canvas>
+
+    <div class="ui">
+      <div class="panel" id="scorePanel">Skor: 0</div>
+      <div class="panel">
+        <button id="muteBtn" class="mutebtn">Ses: Aç</button>
+      </div>
+    </div>
+
+    <!-- Menü -->
+    <div id="menu" class="center">
+      <div style="font-weight:900;font-size:22px">Flappy Bird — Deluxe</div>
+      <div class="small" style="margin-top:6px">Sadece <strong>Oyna</strong> butonuna basınca başlar. Space / Tık yalnızca oynarken zıplatır.</div>
+
+      <div class="settingsPanel" style="margin-top:12px">
+        <div class="select">
+          <div class="label">Zorluk:</div>
+          <select id="difficulty">
+            <option value="easy">Kolay</option>
+            <option value="normal" selected>Orta</option>
+            <option value="hard">Zor</option>
+          </select>
+        </div>
+
+        <div class="checkboxRow">
+          <label class="switch"><input type="checkbox" id="autoHard" checked> Oyun otomatik zorlaşsın (her 10 puan)</label>
+        </div>
+
+        <div class="checkboxRow">
+          <label class="switch"><input type="checkbox" id="vibrate"> Mobil titreşim kullanılsın</label>
+        </div>
+
+        <div class="checkboxRow">
+          <label class="switch"><input type="checkbox" id="bgMusic" checked> Arka plan müziği</label>
+        </div>
+
+        <div style="margin-top:8px;width:100%">
+          <button id="startBtn" class="btn" style="width:100%">Oyna</button>
+        </div>
+      </div>
+
+      <div style="margin-top:10px" class="tiny">En iyi skor: <span id="bestDisplay">0</span></div>
+      <div style="margin-top:8px" class="tiny">Liderlik tablosu kaydedilir (tarayıcı).</div>
+    </div>
+
+    <!-- Pause -->
+    <div id="pausePanel" class="center" style="display:none">
+      <div style="font-weight:900;font-size:20px">Duraklatıldı</div>
+      <div class="row">
+        <button id="resumeBtn" class="btn">Devam</button>
+        <button id="toMenuBtn" class="btn">Menü</button>
+      </div>
+    </div>
+
+    <!-- Game Over -->
+    <div id="gameOver" class="center" style="display:none">
+      <div style="font-weight:900;font-size:18px">Oyun Bitti</div>
+      <div style="font-weight:900;font-size:36px;margin-top:8px" id="finalScore">0</div>
+      <div class="tiny" id="bestText">En iyi: 0</div>
+
+      <div style="margin-top:12px;width:100%">
+        <input id="playerName" type="text" placeholder="Adın (Liderlik için)" style="width:100%" />
+      </div>
+
+      <div class="row">
+        <button id="saveScoreBtn" class="btn">Skoru Kaydet</button>
+        <button id="retryBtn" class="btn">Yeniden Oyna</button>
+      </div>
+
+      <div style="margin-top:10px" class="leaderboard" id="leaderboard"></div>
+      <div class="small" style="margin-top:8px">Skorlar tarayıcıya kayıtlıdır. Temizlemek için geliştirici konsolundan localStorage temizleyin.</div>
+    </div>
+
+    <footer class="controls">
+      <div class="panel small">Durum: <span id="status">Hazır</span></div>
+      <div class="panel small">Kontroller: Space / Tık (sadece oynarken)</div>
+    </footer>
+  </div>
+
+<script>
+(() => {
+  // canvas & resize
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const wrap = document.getElementById('wrap');
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = Math.floor(rect.width * devicePixelRatio);
+    canvas.height = Math.floor(rect.height * devicePixelRatio);
+  }
+  new ResizeObserver(resize).observe(wrap);
+
+  // UI elements
+  const menu = document.getElementById('menu');
+  const startBtn = document.getElementById('startBtn');
+  const pausePanel = document.getElementById('pausePanel');
+  const resumeBtn = document.getElementById('resumeBtn');
+  const toMenuBtn = document.getElementById('toMenuBtn');
+  const gameOver = document.getElementById('gameOver');
+  const finalScore = document.getElementById('finalScore');
+  const bestText = document.getElementById('bestText');
+  const leaderboardEl = document.getElementById('leaderboard');
+  const saveScoreBtn = document.getElementById('saveScoreBtn');
+  const retryBtn = document.getElementById('retryBtn');
+  const playerNameInput = document.getElementById('playerName');
+  const scorePanel = document.getElementById('scorePanel');
+  const statusEl = document.getElementById('status');
+  const bestDisplay = document.getElementById('bestDisplay');
+
+  const difficultySel = document.getElementById('difficulty');
+  const autoHardChk = document.getElementById('autoHard');
+  const vibrateChk = document.getElementById('vibrate');
+  const bgMusicChk = document.getElementById('bgMusic');
+  const muteBtn = document.getElementById('muteBtn');
+
+  // game logical size
+  let W = 288, H = 512;
+  let bird = null, pipes = [], groundHeight = 64, pipeGap = 140, pipeWidth = 56;
+  let gravity = 1100, flapStrength = -350;
+  let pipeSpawnTimer = 0, pipeInterval = 1.35, speed = 120;
+  let lastTime = 0, running = false, gameState = 'menu'; // menu | playing | paused | over
+  let score = 0, best = parseInt(localStorage.getItem('flappy-best')||'0',10);
+  let muted = false, vibrate = false, bgMusic = true, autoHard = true;
+  let difficulty = 'normal';
+  let musicPlaying = false;
+
+  // leaderboard storage
+  const LB_KEY = 'flappy-leaderboard-v1';
+  function loadLeaderboard(){ try { return JSON.parse(localStorage.getItem(LB_KEY)||'[]'); } catch(e){ return []; } }
+  function saveLeaderboard(arr){ localStorage.setItem(LB_KEY, JSON.stringify(arr)); }
+
+  // audio (WebAudio)
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  let audioCtx = null;
+  function ensureAudio(){
+    if (!audioCtx) audioCtx = new AudioCtx();
+  }
+  function playTone(freq, type='sine', dur=0.12, vol=0.08){
+    if (muted) return;
+    ensureAudio();
+    try{
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.value = vol;
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start();
+      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+      o.stop(audioCtx.currentTime + dur + 0.02);
+    }catch(e){}
+  }
+  function playFlap(){ playTone(880,'square',0.06,0.06); }
+  function playScore(){ playTone(1320,'sine',0.12,0.09); }
+  function playHit(){ playTone(120,'sawtooth',0.18,0.12); }
+
+  // background music: simple repeating motif using oscillators
+  let musicNodes = [];
+  function startMusic(){
+    if (muted || !bgMusic) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    if (musicPlaying) return;
+    musicPlaying = true;
+    let idx = 0;
+    function scheduleChunk(){
+      if (!musicPlaying) return;
+      const now = audioCtx.currentTime;
+      const chunkStart = now + 0.05;
+      const notes = [440, 550, 660, 880];
+      for(let i=0;i<4;i++){
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'triangle'; o.frequency.value = notes[(i+idx)%notes.length];
+        g.gain.value = 0.02;
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(chunkStart + i*0.18);
+        g.gain.exponentialRampToValueAtTime(0.0001, chunkStart + i*0.18 + 0.16);
+        o.stop(chunkStart + i*0.18 + 0.18);
+      }
+      idx++;
+      setTimeout(scheduleChunk, 720);
+    }
+    scheduleChunk();
+  }
+  function stopMusic(){ musicPlaying = false; }
+
+  // vibration helper
+  function tryVibrate(ms){
+    if (!vibrate || !('vibrate' in navigator)) return;
+    try { navigator.vibrate(ms); } catch(e){}
+  }
+
+  // reset / start / end
+  function applyDifficultyParams(){
+    switch(difficulty){
+      case 'easy': speed = 100; pipeGap = 160; pipeInterval = 1.5; break;
+      case 'normal': speed = 120; pipeGap = 140; pipeInterval = 1.35; break;
+      case 'hard': speed = 150; pipeGap = 120; pipeInterval = 1.15; break;
+    }
+  }
+
+  function resetGame(){
+    W = 288; H = 512;
+    bird = { x:72, y:H/2, vy:0, radius:14, rotation:0, wingTimer:0 };
+    pipes = [];
+    pipeSpawnTimer = 0.8;
+    score = 0;
+    applyDifficultyParams();
+    gameState = 'menu';
+    updateUI();
+  }
+
+  function startGame(){
+    // read settings
+    difficulty = difficultySel.value;
+    autoHard = autoHardChk.checked;
+    vibrate = vibrateChk.checked;
+    bgMusic = bgMusicChk.checked;
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    resetGame();
+    gameState = 'playing';
+    statusEl.textContent = 'Oynanıyor';
+    menu.style.display = 'none';
+    pausePanel.style.display = 'none';
+    gameOver.style.display = 'none';
+    running = true;
+    lastTime = performance.now();
+    if (bgMusic) startMusic();
+    requestAnimationFrame(loop);
+  }
+
+  function pauseGame(){
+    if (gameState !== 'playing') return;
+    gameState = 'paused';
+    statusEl.textContent = 'Duraklatıldı';
+    pausePanel.style.display = 'block';
+    stopMusic();
+  }
+
+  function resumeGame(){
+    if (gameState !== 'paused') return;
+    gameState = 'playing';
+    statusEl.textContent = 'Oynanıyor';
+    pausePanel.style.display = 'none';
+    if (bgMusic) startMusic();
+    running = true;
+    lastTime = performance.now();
+    requestAnimationFrame(loop);
+  }
+
+  function endGame(){
+    running = false;
+    gameState = 'over';
+    statusEl.textContent = 'Oyun Bitti';
+    finalScore.textContent = score;
+    best = Math.max(best, score);
+    localStorage.setItem('flappy-best', String(best));
+    bestText.textContent = 'En iyi: ' + best;
+    bestDisplay.textContent = best;
+    gameOver.style.display = 'block';
+    stopMusic();
+    playHit();
+    tryVibrate(180);
+  }
+
+  // pipes
+  function spawnPipe(){
+    const minY = 90;
+    const maxY = H - groundHeight - 90 - pipeGap;
+    const top = minY + Math.random()*(Math.max(0, maxY - minY));
+    pipes.push({ x: W + 20, top: top, passed:false });
+  }
+
+  // input: flap only while playing
+  function flap(){
+    if (gameState !== 'playing') return;
+    bird.vy = flapStrength;
+    bird.wingTimer = 0.12;
+    playFlap();
+    tryVibrate(30);
+  }
+
+  // keyboard: only flap when playing; other keys (p/m) still work
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') {
+      if (gameState === 'playing') {
+        e.preventDefault();
+        flap();
+      }
+    }
+    if (e.key === 'p' || e.key === 'P') { if (gameState==='playing') pauseGame(); else if (gameState==='paused') resumeGame(); }
+    if (e.key === 'm' || e.key === 'M') { muted = !muted; updateUI(); }
+  });
+
+  // click/touch on game area: only flap when playing
+  wrap.addEventListener('mousedown', e => { e.preventDefault(); if (gameState === 'playing') flap(); });
+  wrap.addEventListener('touchstart', e => { e.preventDefault(); if (gameState === 'playing') flap(); }, {passive:false});
+
+  // collision
+  function rectCircleColliding(cx, cy, r, rx, ry, rw, rh){
+    const nearestX = Math.max(rx, Math.min(cx, rx+rw));
+    const nearestY = Math.max(ry, Math.min(cy, ry+rh));
+    const dx = cx - nearestX;
+    const dy = cy - nearestY;
+    return (dx*dx + dy*dy) < (r*r);
+  }
+
+  // drawing (sprite-like)
+  function drawBackground(){
+    const gY = H - groundHeight;
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    const t = performance.now()/900;
+    ctx.beginPath();
+    ctx.ellipse(60 + Math.sin(t)*12,60 + Math.cos(t/1.3)*6,40,20,0,0,Math.PI*2); ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(140 + Math.cos(t/1.6)*14,80 + Math.sin(t/1.3)*6,55,22,0,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+
+    // ground
+    ctx.fillStyle = '#dca95a';
+    ctx.fillRect(0, gY, W, groundHeight);
+    ctx.fillStyle = 'rgba(0,0,0,0.05)';
+    for(let i=0;i<12;i++){
+      ctx.fillRect((i*36 + (Date.now()/90%36))-10, gY+10, 18, 6);
+    }
+  }
+
+  // draw pipe with rim and shadow
+  function drawPipe(pipe){
+    const x = pipe.x;
+    const top = pipe.top;
+    ctx.fillStyle = '#2e8b57';
+    ctx.fillRect(x, 0, pipeWidth, top);
+    ctx.fillRect(x, top + pipeGap, pipeWidth, H - groundHeight - (top + pipeGap));
+    ctx.fillStyle = 'rgba(0,0,0,0.08)';
+    ctx.fillRect(x, top - 6, pipeWidth, 6);
+    ctx.fillRect(x, top + pipeGap, pipeWidth, 6);
+  }
+
+  // draw bird (with wing flap animation)
+  function drawBird(b){
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(b.rotation);
+    ctx.fillStyle = '#ffd23f';
+    ctx.beginPath();
+    ctx.ellipse(0,0,b.radius,b.radius*0.9,0,0,Math.PI*2); ctx.fill();
+    const wingPhase = Math.sin(performance.now()/80) * 0.8;
+    const wingOffset = b.wingTimer > 0 ? -6 - (b.wingTimer*60) : -4 + wingPhase*4;
+    ctx.fillStyle = '#ffb84d';
+    ctx.beginPath();
+    ctx.ellipse(wingOffset, 0, b.radius*0.55, b.radius*0.28, -0.6, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = '#222';
+    ctx.beginPath();
+    ctx.arc(6,-4,3,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ff8c2d';
+    ctx.beginPath();
+    ctx.moveTo(12,0); ctx.lineTo(18, -4); ctx.lineTo(18, 4); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  // main loop
+  function loop(t){
+    if (!running) return;
+    const dt = Math.min(0.032, (t - lastTime)/1000);
+    lastTime = t;
+
+    const rect = canvas.getBoundingClientRect();
+    const pixelW = canvas.width, pixelH = canvas.height;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.save();
+    ctx.scale(canvas.width / W, canvas.height / H);
+
+    if (gameState === 'playing'){
+      bird.vy += gravity * dt;
+      bird.y += bird.vy * dt;
+      bird.rotation = Math.max(-0.8, Math.min(1.2, bird.vy / 800));
+      bird.wingTimer = Math.max(0, bird.wingTimer - dt);
+
+      pipeSpawnTimer -= dt;
+      if (pipeSpawnTimer <= 0){
+        spawnPipe();
+        pipeSpawnTimer = pipeInterval;
+      }
+
+      for (let i=pipes.length-1;i>=0;i--){
+        const p = pipes[i];
+        p.x -= speed * dt;
+        if (!p.passed && p.x + pipeWidth < bird.x - bird.radius){
+          p.passed = true;
+          score += 1;
+          playScore();
+          tryVibrate(20);
+          if (autoHard && score % 10 === 0){
+            speed += 10;
+          }
+        }
+        if (p.x + pipeWidth < -40) pipes.splice(i,1);
+      }
+
+      if (bird.y + bird.radius > H - groundHeight){
+        bird.y = H - groundHeight - bird.radius;
+        endGame();
+      }
+      if (bird.y - bird.radius < 0){
+        bird.y = bird.radius;
+        bird.vy = 0;
+      }
+      for (const p of pipes){
+        if (rectCircleColliding(bird.x, bird.y, bird.radius, p.x, 0, pipeWidth, p.top) ||
+            rectCircleColliding(bird.x, bird.y, bird.radius, p.x, p.top + pipeGap, pipeWidth, H - groundHeight - (p.top + pipeGap))){
+          endGame(); break;
+        }
+      }
+    }
+
+    for (const p of pipes) drawPipe(p);
+    drawBird(bird);
+    drawBackground();
+
+    ctx.restore();
+
+    scorePanel.textContent = 'Skor: ' + score;
+
+    if (gameState !== 'over' && gameState !== 'menu'){
+      requestAnimationFrame(loop);
+    } else {
+      running = false;
+    }
+  }
+
+  // UI handlers
+  function updateUI(){
+    document.getElementById('status').textContent = (gameState === 'menu' ? 'Hazır' : (gameState === 'playing' ? 'Oynanıyor' : (gameState === 'paused' ? 'Duraklatıldı' : 'Oyun Bitti')));
+    muteBtn.textContent = muted ? 'Ses: Kapalı' : 'Ses: Aç';
+    bestDisplay.textContent = best;
+    scorePanel.textContent = 'Skor: ' + score;
+  }
+
+  startBtn.addEventListener('click', ()=> { startGame(); });
+  resumeBtn.addEventListener('click', ()=> { resumeGame(); });
+  toMenuBtn.addEventListener('click', ()=> {
+    gameState = 'menu';
+    menu.style.display = 'block';
+    pausePanel.style.display = 'none';
+    gameOver.style.display = 'none';
+    statusEl.textContent = 'Hazır';
+    stopMusic();
+  });
+
+  retryBtn.addEventListener('click', ()=> { startGame(); });
+  muteBtn.addEventListener('click', ()=> { muted = !muted; updateUI(); if (muted) stopMusic(); else if (bgMusic) startMusic(); });
+
+  // leaderboard functions
+  function renderLeaderboard(){
+    const arr = loadLeaderboard().slice().sort((a,b)=> b.score - a.score).slice(0,10);
+    if (arr.length === 0) { leaderboardEl.innerHTML = '<div class="tiny">Henüz skor yok.</div>'; return; }
+    let html = '<ol style="margin:0;padding-left:18px">';
+    for (const it of arr){
+      html += `<li style="margin-bottom:6px"><strong>${escapeHtml(it.name)}</strong> — ${it.score} <span class="tiny" style="opacity:0.8">(${new Date(it.when).toLocaleString()})</span></li>`;
+    }
+    html += '</ol>';
+    leaderboardEl.innerHTML = html;
+  }
+
+  function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  saveScoreBtn.addEventListener('click', ()=>{
+    const name = (playerNameInput.value || 'Anonim').trim().slice(0,30);
+    if (!name) return;
+    const arr = loadLeaderboard();
+    arr.push({ name, score, when: Date.now() });
+    saveLeaderboard(arr);
+    renderLeaderboard();
+    saveScoreBtn.textContent = 'Kaydedildi ✓';
+    setTimeout(()=> saveScoreBtn.textContent = 'Skoru Kaydet', 1400);
+  });
+
+  // initial render
+  resetGame();
+  updateUI();
+  renderLeaderboard();
+
+  // unlock audio on first gesture (doesn't start the game)
+  function unlockAudio(){
+    ensureAudio();
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    window.removeEventListener('pointerdown', unlockAudio);
+  }
+  window.addEventListener('pointerdown', unlockAudio, {once:true});
+
+  // draw initial menu preview
+  function drawInitial(){
+    const rect = canvas.getBoundingClientRect();
+    if (!canvas.width) resize();
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.save();
+    ctx.scale(canvas.width / W, canvas.height / H);
+    ctx.fillStyle = '#7ecbe0';
+    ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath(); ctx.ellipse(60,60,40,20,0,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(120,70,50,22,0,0,Math.PI*2); ctx.fill();
+    drawBird({x:W/2, y:H/2, radius:16, rotation:0, wingTimer:0});
+    drawBackground();
+    ctx.restore();
+  }
+  drawInitial();
+
+  // expose some debug
+  window.deluxeFlappy = { start:startGame, pause:pauseGame, resume:resumeGame, reset:resetGame, lbKey:LB_KEY };
+
+})();
+</script>
+</body>
+</html>
